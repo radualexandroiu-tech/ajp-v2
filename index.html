@@ -2608,8 +2608,11 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', function() {
 function init() {
   if (appOK) return;
   appOK = true;
-  checkBkp();
   loadFromSupabase(function() {
+    // Nota: checkBkp() se face DUPA ce datele sunt incarcate din cloud, nu inainte -
+    // altfel backup-ul automat (la 7 zile) se face pe liste goale, inainte sa apuce
+    // sa vina datele reale de pe server.
+    checkBkp();
     renderAll();
     updTodoDos();
     updJBadge();
