@@ -1137,6 +1137,21 @@ function apeleazaP(body) {
       return apeleazaPUrl(BACKEND, body).then(function(j) { _ultimaSursa = 'portal.just.ro'; return j.result; });
     });
 }
+// Daca dosarul a fost gasit pe portalul nou (CSM), retinem linkul direct catre el
+function setLinkCsm(d, rez) {
+  if (!d || !rez || !rez.length) return false;
+  var nr = String(d.numar || '').trim().toLowerCase();
+  var ci = detInst(d.instanta);
+  for (var i = 0; i < rez.length; i++) {
+    var r = rez[i];
+    if (!r || !r.linkCsm) continue;
+    if (String(r.numar || '').trim().toLowerCase() !== nr) continue;
+    if (ci && detInst(r.institutie) && detInst(r.institutie) !== ci) continue;
+    if (d.linkCsm !== r.linkCsm) { d.linkCsm = r.linkCsm; return true; }
+    return false;
+  }
+  return false;
+}
 function importTr(dosarId, sed, doSave) {
   var dt = isoToDT(sed.data, sed.ora);
   if (!dt) return false;
@@ -1195,13 +1210,13 @@ function autoSync() {
   verificaNoutatiZilei();
   if (!cuI.length) { setUI('', 'Portal: nicio instanta configurata'); return; }
   setUI('run', 'Sincronizare portal (' + cuI.length + ' dosare)...');
-  var nT = 0, nS = 0, erori = 0;
+  var nT = 0, nS = 0, nL = 0, erori = 0;
   var now = new Date();
   var todayStr = now.toISOString().split('T')[0];
   var idx = 0;
   function next() {
     if (idx >= cuI.length) {
-      if (nT > 0 || nS > 0) { saveData(); renderTr(); renderDos(); renderLucru(); renderCal(); updDash(); }
+      if (nT > 0 || nS > 0 || nL > 0) { saveData(); renderTr(); renderDos(); renderLucru(); renderCal(); updDash(); }
       addJurnal('sync', 'Sincronizare completa - ' + cuI.length + ' dosare' + (nT > 0 ? ', ' + nT + ' termene noi' : '') + (nS > 0 ? ', ' + nS + ' solutii noi' : ''), null, null);
       if (nT > 0 || nS > 0) {
         var msgSync = [];
@@ -1219,6 +1234,7 @@ function autoSync() {
     var d = cuI[idx]; idx++;
     apeleazaP({ metoda: 'CautareDosare', numarDosar: d.numar, institutie: detInst(d.instanta) })
       .then(function(rez) {
+        if (setLinkCsm(d, rez)) nL++;
         if (rez && rez.length) {
           for (var ri = 0; ri < rez.length; ri++) {
             var r = rez[ri];
@@ -1346,6 +1362,7 @@ function execPS(dosarId) {
       btn.disabled = false; btn.textContent = 'Cauta din nou';
       if (!r || !r.length) { rez.innerHTML = '<div style="padding:12px;background:#f8f9fa;border-radius:8px;text-align:center;color:#6c757d;font-size:13px">Niciun dosar gasit.</div>'; return; }
       window._pRez = r;
+      if (setLinkCsm(d, r)) { saveData(); renderDos(); renderLucru(); }
       showPRez(dosarId, r, rez);
       if (_ultimaSursa) rez.insertAdjacentHTML('afterbegin', '<div style="font-size:11px;color:#155724;background:#d4edda;border-radius:6px;padding:6px 9px;margin-bottom:8px">Sursa datelor: <strong>' + _ultimaSursa + '</strong></div>');
     })
@@ -1789,6 +1806,7 @@ function cardDos(d, src) {
     (d.client ? '<div class="di"><strong>Client:</strong> ' + d.client + '</div>' : '') +
     (d.obiect ? '<div class="di"><strong>Obiect:</strong> ' + d.obiect + '</div>' : '') +
     (d.linkEcris ? '<div class="di"><strong>Link:</strong> <a href="' + d.linkEcris + '" target="_blank" onclick="event.preventDefault();window.open(\'' + d.linkEcris + '\',\'_blank\')">Portal</a></div>' : '') +
+    (d.linkCsm ? '<div class="di"><strong>Link CSM:</strong> <a href="' + d.linkCsm + '" target="_blank" onclick="event.preventDefault();window.open(\'' + d.linkCsm + '\',\'_blank\')">Portal CSM (nou)</a></div>' : '') +
     '<div class="di"><strong>Termene:</strong> ' + dt.length + '</div>' +
     nxtHtml + dtStr +
     apelBtn +
@@ -2185,7 +2203,8 @@ function viewFisa(dosarId) {
     mentiuniHtml +
     '<hr style="border:none;border-top:2px solid #e9ecef;margin:15px 0">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px"><h4 style="color:#2d3748;margin:0">Sarcini (' + d.sarcini.filter(function(s){return!s.finalizata;}).length + ' active)</h4><button class="btn btn-p btn-sm" onclick="addSarc(' + dosarId + ')">+ Sarcina</button></div>' + sarcHtml +
-    (d.linkEcris ? '<div style="text-align:center;margin-top:15px"><a href="' + d.linkEcris + '" target="_blank" class="btn btn-p" onclick="event.preventDefault();window.open(\'' + d.linkEcris + '\',\'_blank\')">Deschide in Portal</a></div>' : '');
+    (d.linkEcris ? '<div style="text-align:center;margin-top:15px"><a href="' + d.linkEcris + '" target="_blank" class="btn btn-p" onclick="event.preventDefault();window.open(\'' + d.linkEcris + '\',\'_blank\')">Deschide in Portal</a></div>' : '') +
+    (d.linkCsm ? '<div style="text-align:center;margin-top:10px"><a href="' + d.linkCsm + '" target="_blank" class="btn btn-p" onclick="event.preventDefault();window.open(\'' + d.linkCsm + '\',\'_blank\')">Deschide in Portal CSM (nou)</a></div>' : '');
   document.getElementById('fisaModal').style.display = 'block';
 }
 
