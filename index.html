@@ -411,6 +411,9 @@ var currentFisaId = null;
 
 // --- Portal backend ---
 var BACKEND = 'https://ajp-backend.vercel.app/api/portal';
+// Cautare unificata: portalul nou (CSM / ECRIS V) intai, apoi portal.just.ro. Daca nu raspunde, se foloseste BACKEND (ca inainte).
+var BACKEND_NOU = 'https://ajp-v2-backend.vercel.app/api/portal-unificat';
+var _ultimaSursa = '';
 
 // ================================================================
 // SUPABASE - AUTENTIFICARE SI SINCRONIZARE
@@ -1112,8 +1115,8 @@ function renderJurnal() {
 // ================================================================
 // PORTAL SYNC
 // ================================================================
-function apeleazaP(body) {
-  return fetch(BACKEND, {
+function apeleazaPUrl(url, body) {
+  return fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -1122,8 +1125,17 @@ function apeleazaP(body) {
     return r.json();
   }).then(function(j) {
     if (!j.ok) throw new Error(j.eroare || 'Eroare server');
-    return j.result;
+    return j;
   });
+}
+function apeleazaP(body) {
+  _ultimaSursa = '';
+  return apeleazaPUrl(BACKEND_NOU, body)
+    .then(function(j) { _ultimaSursa = j.sursa || ''; return j.result; })
+    .catch(function() {
+      // serverul de cautare unificata nu raspunde: mergem pe portalul vechi, ca pana acum
+      return apeleazaPUrl(BACKEND, body).then(function(j) { _ultimaSursa = 'portal.just.ro'; return j.result; });
+    });
 }
 function importTr(dosarId, sed, doSave) {
   var dt = isoToDT(sed.data, sed.ora);
@@ -1296,7 +1308,7 @@ function portalModal(dosarId) {
   var el = document.createElement('div');
   el.className = 'mov'; el.id = 'pMod';
   el.innerHTML = '<div class="mbox" onclick="event.stopPropagation()">' +
-    '<div class="mhdr"><div><div style="font-size:14px;font-weight:700">Sincronizare portal.just.ro</div>' +
+    '<div class="mhdr"><div><div style="font-size:14px;font-weight:700">Sincronizare portale (CSM + just.ro)</div>' +
     '<div style="font-size:11px;opacity:0.8">' + d.numar + ' - ' + d.instanta + '</div></div>' +
     '<button class="mcl" onclick="document.getElementById(\'pMod\').remove()">&#10005;</button></div>' +
     '<div style="padding:13px 16px;border-bottom:1px solid #e2e8f0">' +
@@ -1309,7 +1321,7 @@ function portalModal(dosarId) {
     '<div style="font-size:11px;color:#6c757d;margin-top:5px">Sau cauta dupa client:</div>' +
     '<input id="pmP" type="text" placeholder="' + (d.client || '') + '" style="width:100%;padding:8px;border:1px solid #e2e8f0;border-radius:7px;font-size:13px;margin-top:4px">' +
     '</div><div style="padding:13px 16px">' +
-    '<button onclick="execPS(' + dosarId + ')" id="pmBtn" style="width:100%;padding:12px;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">Cauta pe portal.just.ro</button>' +
+    '<button onclick="execPS(' + dosarId + ')" id="pmBtn" style="width:100%;padding:12px;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">Cauta pe portalul nou si pe portal.just.ro</button>' +
     '</div><div id="pmRez" style="padding:0 16px 16px"></div></div>';
   document.body.appendChild(el);
 }
@@ -1321,7 +1333,7 @@ function execPS(dosarId) {
   var btn = document.getElementById('pmBtn');
   var rez = document.getElementById('pmRez');
   btn.disabled = true; btn.textContent = 'Cauta...';
-  rez.innerHTML = '<div style="text-align:center;padding:15px;color:#6c757d;font-size:13px">Conectare la portal.just.ro...</div>';
+  rez.innerHTML = '<div style="text-align:center;padding:15px;color:#6c757d;font-size:13px">Conectare la portal.csm1909.ro, apoi la portal.just.ro...</div>';
   var inst = detInst(d.instanta);
   var mi = document.getElementById('pmInst');
   if (!inst && mi) inst = detInst(mi.value) || mi.value.trim();
@@ -1335,6 +1347,7 @@ function execPS(dosarId) {
       if (!r || !r.length) { rez.innerHTML = '<div style="padding:12px;background:#f8f9fa;border-radius:8px;text-align:center;color:#6c757d;font-size:13px">Niciun dosar gasit.</div>'; return; }
       window._pRez = r;
       showPRez(dosarId, r, rez);
+      if (_ultimaSursa) rez.insertAdjacentHTML('afterbegin', '<div style="font-size:11px;color:#155724;background:#d4edda;border-radius:6px;padding:6px 9px;margin-bottom:8px">Sursa datelor: <strong>' + _ultimaSursa + '</strong></div>');
     })
     .catch(function(e) {
       btn.disabled = false; btn.textContent = 'Incearca din nou';
