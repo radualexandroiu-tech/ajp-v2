@@ -1,6 +1,6 @@
-// Agenda Juridica - Service Worker v7
+// Agenda Juridica - Service Worker v8
 // Schimbarea numelui cache-ului forteaza stergerea versiunii vechi
-const CACHE = 'agenda-juridica-v7';
+const CACHE = 'agenda-juridica-v8';
 const FILES = [
   './index.html',
   './manifest.json',
